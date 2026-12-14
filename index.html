@@ -938,7 +938,7 @@
         }
 
         const promptText = buildPrompt() + "\n\n[추가 요청] 첨부된 동영상과 음성을 직접 보고 들으며 시선 처리, 표정, 목소리 톤, 말의 속도, 습관어까지 구체적으로 짚어 주세요.";
-        const res = await fetch(`https://generativelanguage.googleapis.com/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`.replace("/models/", "/v1beta/models/"), {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
