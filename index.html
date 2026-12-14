@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>면접 시뮬레이터 · 동시 녹화</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #1f242e;
+      --border: #2a303d;
+      --text: #f2f4f8;
+      --muted: #9aa3b2;
+      --accent: #4f8cff;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: env(safe-area-inset-top) 12px calc(24px + env(safe-area-inset-bottom));
+    }
+
+    .app {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 4px 2px;
+    }
+
+    header h1 {
+      font-size: 18px;
+      margin: 0;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+
+    .badge.rec {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+      font-weight: 600;
+    }
+
+    .banner {
+      display: none;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      padding: 10px 12px;
+      border-radius: var(--radius);
+      font-size: 13px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .url-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+      transition: opacity 0.15s, transform 0.05s;
+    }
+
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .btn-success { background: var(--success); border-color: var(--success); color: #0b140e; }
+
+    .history-chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .chip {
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      cursor: pointer;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .stage {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 780px) {
+      .stage {
+        grid-template-columns: 1.2fr 1fr;
+      }
+    }
+
+    .video-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #08090c;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .video-box.cam {
+      aspect-ratio: 4 / 3;
+    }
+
+    .video-box iframe,
+    .video-box video {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      object-fit: cover;
+    }
+
+    .video-box video.mirror {
+      transform: scaleX(-1);
+    }
+
+    .placeholder {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .cam-overlay {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .timer-pill {
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .dot.live {
+      background: var(--danger);
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0.25; }
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      align-items: center;
+    }
+
+    .controls .grow {
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .toggle-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .toggle-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin: 0 0 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    @media (min-width: 600px) {
+      .grid-2 { grid-template-columns: 1fr 1fr; }
+    }
+
+    .recorded-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rec-item {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rec-item video {
+      width: 100%;
+      max-height: 260px;
+      border-radius: 8px;
+      background: #000;
+    }
+
+    .rec-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .prompt-preview {
+      font-size: 12px;
+      color: var(--muted);
+      background: #101319;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      white-space: pre-wrap;
+      margin-top: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: #232936;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 99;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>면접 시뮬레이터</h1>
+      <span id="statusBadge" class="badge">대기 중</span>
+    </header>
+
+    <div id="protoBanner" class="banner">
+      현재 로컬 파일(<code>file://</code>)로 열려 있어 브라우저 보안상 카메라·마이크 또는 유튜브가 차단될 수 있습니다. Netlify Drop이나 GitHub Pages 같은 <strong>HTTPS 주소</strong>로 올려서 열어 주세요.
+    </div>
+
+    <!-- 유튜브 링크 입력 -->
+    <section class="card">
+      <div class="section-title">1. 유튜브 면접 영상 불러오기</div>
+      <div class="url-row">
+        <input id="ytUrl" type="url" placeholder="유튜브 링크 붙여넣기 (watch, youtu.be, shorts 등)" />
+        <button id="loadYtBtn" class="btn-primary">불러오기</button>
+      </div>
+      <div id="historyChips" class="history-chips"></div>
+    </section>
+
+    <!-- 영상 + 카메라 -->
+    <div class="stage">
+      <section class="card">
+        <div class="section-title">
+          <span>면접관 영상</span>
+          <span id="ytStateText">미연결</span>
+        </div>
+        <div class="video-box" id="ytContainer">
+          <div class="placeholder">위 입력창에 유튜브 면접 시뮬레이션 링크를 넣고 불러오기를 누르세요.</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="section-title">
+          <span>내 답변 녹화 (전면 카메라 + 마이크)</span>
+          <span id="camStateText">꺼짐</span>
+        </div>
+        <div class="video-box cam">
+          <video id="camPreview" class="mirror" autoplay playsinline muted></video>
+          <div class="cam-overlay">
+            <div class="timer-pill">
+              <span id="recDot" class="dot"></span>
+              <span id="recTimer">00:00</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="camToggleBtn" class="grow">카메라 켜기</button>
+          <button id="recStartBtn" class="btn-danger grow" disabled>녹화 시작</button>
+          <button id="recStopBtn" class="grow" disabled>녹화 종료</button>
+        </div>
+
+        <div class="toggle-row">
+          <label><input type="checkbox" id="syncYtChk" checked /> 녹화 시작 시 유튜브 같이 재생</label>
+          <label><input type="checkbox" id="mirrorChk" checked /> 화면 좌우 반전</label>
+          <label><input type="checkbox" id="sttChk" checked /> 음성 자동 받아쓰기</label>
+          <label>
+            언어:
+            <select id="sttLangSel" style="width:auto; padding:4px 8px; font-size:12px;">
+              <option value="ko-KR" selected>한국어</option>
+              <option value="en-US">영어</option>
+            </select>
+          </label>
+          <label>
+            화질:
+            <select id="qualitySel" style="width:auto; padding:4px 8px; font-size:12px;">
+              <option value="720" selected>720p (권장)</option>
+              <option value="480">480p (용량 절약)</option>
+            </select>
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <!-- AI 피드백용 메모 & 프롬프트 생성 -->
+    <section class="card">
+      <div class="section-title">
+        <span>2. 내 답변 대본 & AI 원클릭 피드백</span>
+        <span id="sttStatusText">대기 중</span>
+      </div>
+      <div class="grid-2">
+        <input id="roleInput" type="text" placeholder="지원 회사 / 직무 (예: 증권사 IB 인턴)" />
+        <input id="questionInput" type="text" placeholder="연습한 질문 또는 영상 제목" />
+      </div>
+      <textarea id="transcriptInput" rows="4" style="margin-top:8px;" placeholder="녹화를 시작하면 내가 말한 답변이 여기에 자동으로 텍스트로 적힙니다. 직접 수정·입력도 가능해요."></textarea>
+      <textarea id="selfNoteInput" rows="2" style="margin-top:8px;" placeholder="답변하면서 막혔던 부분이나 피드백 받고 싶은 포인트 (선택)"></textarea>
+      <div class="controls">
+        <button id="openClaudeBtn" class="btn-primary grow">클로드로 바로 피드백</button>
+        <button id="openGptBtn" class="btn-success grow">챗GPT로 바로 피드백</button>
+        <button id="copyPromptBtn">프롬프트 복사</button>
+      </div>
+      <div id="promptPreview" class="prompt-preview"></div>
+    </section>
+
+    <!-- 녹화 결과 -->
+    <section class="card">
+      <div class="section-title">
+        <span>3. 녹화된 내 답변 (<span id="recCount">0</span>)</span>
+      </div>
+      <div id="recordedList" class="recorded-list">
+        <div class="placeholder">아직 녹화된 영상이 없습니다. 녹화를 마치면 여기에 바로 저장·재생 카드가 생깁니다.</div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const ytUrlInput = document.getElementById("ytUrl");
+    const loadYtBtn = document.getElementById("loadYtBtn");
+    const ytContainer = document.getElementById("ytContainer");
+    const ytStateText = document.getElementById("ytStateText");
+    const historyChips = document.getElementById("historyChips");
+
+    const camPreview = document.getElementById("camPreview");
+    const camStateText = document.getElementById("camStateText");
+    const camToggleBtn = document.getElementById("camToggleBtn");
+    const recStartBtn = document.getElementById("recStartBtn");
+    const recStopBtn = document.getElementById("recStopBtn");
+    const recDot = document.getElementById("recDot");
+    const recTimer = document.getElementById("recTimer");
+    const statusBadge = document.getElementById("statusBadge");
+
+    const syncYtChk = document.getElementById("syncYtChk");
+    const mirrorChk = document.getElementById("mirrorChk");
+    const sttChk = document.getElementById("sttChk");
+    const sttLangSel = document.getElementById("sttLangSel");
+    const sttStatusText = document.getElementById("sttStatusText");
+    const qualitySel = document.getElementById("qualitySel");
+
+    const roleInput = document.getElementById("roleInput");
+    const questionInput = document.getElementById("questionInput");
+    const transcriptInput = document.getElementById("transcriptInput");
+    const selfNoteInput = document.getElementById("selfNoteInput");
+    const openClaudeBtn = document.getElementById("openClaudeBtn");
+    const openGptBtn = document.getElementById("openGptBtn");
+    const copyPromptBtn = document.getElementById("copyPromptBtn");
+    const promptPreview = document.getElementById("promptPreview");
+    const recordedList = document.getElementById("recordedList");
+    const recCount = document.getElementById("recCount");
+    const toastEl = document.getElementById("toast");
+
+    let recognition = null;
+    let sttFinalText = "";
+    let sttActive = false;
+
+    if (location.protocol === "file:") {
+      document.getElementById("protoBanner").style.display = "block";
+    }
+
+    let ytPlayer = null;
+    let ytApiReady = false;
+    let currentVideoId = null;
+    let mediaStream = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let timerInterval = null;
+    let recStartTime = 0;
+    let savedRecordings = [];
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      setTimeout(() => toastEl.classList.remove("show"), 2200);
+    }
+
+    function parseYouTubeId(url) {
+      if (!url) return null;
+      const trimmed = url.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      try {
+        const u = new URL(trimmed);
+        if (u.hostname.includes("youtu.be")) {
+          return u.pathname.split("/").filter(Boolean)[0] || null;
+        }
+        if (u.searchParams.get("v")) return u.searchParams.get("v");
+        const parts = u.pathname.split("/").filter(Boolean);
+        const idx = parts.findIndex(p => ["shorts", "embed", "live"].includes(p));
+        if (idx !== -1 && parts[idx + 1]) return parts[idx + 1];
+      } catch (e) {}
+      return null;
+    }
+
+    // YouTube IFrame API 로드
+    (function loadYTApi() {
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    })();
+
+    window.onYouTubeIframeAPIReady = function () {
+      ytApiReady = true;
+      if (currentVideoId) mountYouTubePlayer(currentVideoId);
+    };
+
+    function mountYouTubePlayer(videoId) {
+      currentVideoId = videoId;
+      ytContainer.innerHTML = '<div id="ytPlayerMount"></div>';
+      if (ytApiReady && window.YT && window.YT.Player) {
+        ytPlayer = new YT.Player("ytPlayerMount", {
+          videoId,
+          playerVars: {
+            playsinline: 1,
+            rel: 0,
+            modestbranding: 1,
+            origin: location.origin === "null" ? undefined : location.origin
+          },
+          events: {
+            onReady: () => { ytStateText.textContent = "준비됨"; },
+            onStateChange: (e) => {
+              const map = { [-1]: "대기", 0: "종료", 1: "재생 중", 2: "일시정지", 3: "버퍼링" };
+              ytStateText.textContent = map[e.data] || "준비됨";
+            },
+            onError: () => { ytStateText.textContent = "임베드 제한 영상"; }
+          }
+        });
+      } else {
+        ytContainer.innerHTML = `<iframe src="https://www.youtube.com/embed/${videoId}?playsinline=1&enablejsapi=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+        ytStateText.textContent = "로드됨";
+      }
+      saveHistory(ytUrlInput.value.trim(), videoId);
+    }
+
+    function saveHistory(url, id) {
+      if (!url) return;
+      let list = JSON.parse(localStorage.getItem("yt_interview_history") || "[]");
+      list = list.filter(item => item.id !== id);
+      list.unshift({ url, id });
+      list = list.slice(0, 5);
+      localStorage.setItem("yt_interview_history", JSON.stringify(list));
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = JSON.parse(localStorage.getItem("yt_interview_history") || "[]");
+      historyChips.innerHTML = "";
+      list.forEach(item => {
+        const btn = document.createElement("button");
+        btn.className = "chip";
+        btn.textContent = item.url;
+        btn.onclick = () => {
+          ytUrlInput.value = item.url;
+          mountYouTubePlayer(item.id);
+        };
+        historyChips.appendChild(btn);
+      });
+    }
+
+    loadYtBtn.addEventListener("click", () => {
+      const id = parseYouTubeId(ytUrlInput.value);
+      if (!id) {
+        showToast("유효한 유튜브 링크를 입력해 주세요.");
+        return;
+      }
+      mountYouTubePlayer(id);
+    });
+
+    mirrorChk.addEventListener("change", () => {
+      camPreview.classList.toggle("mirror", mirrorChk.checked);
+    });
+
+    async function startCamera() {
+      if (mediaStream) {
+        stopCamera();
+        return;
+      }
+      const h = Number(qualitySel.value);
+      const videoOpts = [
+        { facingMode: "user", height: { ideal: h } },
+        true
+      ];
+      let vStream = null;
+      let aStream = null;
+      let vErr = null;
+      let aErr = null;
+
+      for (const v of videoOpts) {
+        try {
+          vStream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false });
+          break;
+        } catch (e) {
+          vErr = e;
+        }
+      }
+
+      try {
+        aStream = await navigator.mediaDevices.getUserMedia({
+          video: false,
+          audio: { echoCancellation: true, noiseSuppression: true }
+        });
+      } catch (e) {
+        try {
+          aStream = await navigator.mediaDevices.getUserMedia({ video: false, audio: true });
+        } catch (e2) {
+          aErr = e2;
+        }
+      }
+
+      if (!vStream && !aStream) {
+        const msg = [
+          `보안컨텍스트:${window.isSecureContext}`,
+          vErr ? `카메라(${vErr.name}: ${vErr.message})` : null,
+          aErr ? `마이크(${aErr.name}: ${aErr.message})` : null
+        ].filter(Boolean).join(" / ");
+        camStateText.textContent = msg;
+        showToast("접근 실패: " + msg);
+        return;
+      }
+
+      const tracks = [
+        ...(vStream ? vStream.getVideoTracks() : []),
+        ...(aStream ? aStream.getAudioTracks() : [])
+      ];
+      mediaStream = new MediaStream(tracks);
+      camPreview.srcObject = mediaStream;
+      camStateText.textContent = vStream && aStream ? "카메라+마이크 켜짐" : (vStream ? "카메라만 켜짐(마이크 실패)" : "마이크만 켜짐(카메라 실패)");
+      camToggleBtn.textContent = "카메라 끄기";
+      recStartBtn.disabled = false;
+      if (vErr || aErr) {
+        showToast((vErr ? `카메라 실패(${vErr.name}) ` : "") + (aErr ? `마이크 실패(${aErr.name})` : ""));
+      }
+    }
+
+    function stopCamera() {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      camPreview.srcObject = null;
+      camStateText.textContent = "꺼짐";
+      camToggleBtn.textContent = "카메라 켜기";
+      recStartBtn.disabled = true;
+      recStopBtn.disabled = true;
+    }
+
+    camToggleBtn.addEventListener("click", startCamera);
+
+    function pickMimeType() {
+      const candidates = [
+        "video/mp4;codecs=avc1,mp4a",
+        "video/mp4",
+        "video/webm;codecs=vp9,opus",
+        "video/webm;codecs=vp8,opus",
+        "video/webm"
+      ];
+      return candidates.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+    }
+
+    function formatTime(ms) {
+      const total = Math.floor(ms / 1000);
+      const m = String(Math.floor(total / 60)).padStart(2, "0");
+      const s = String(total % 60).padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    recStartBtn.addEventListener("click", () => {
+      if (!mediaStream) return;
+      recordedChunks = [];
+      const mimeType = pickMimeType();
+      try {
+        mediaRecorder = mimeType ? new MediaRecorder(mediaStream, { mimeType }) : new MediaRecorder(mediaStream);
+      } catch (e) {
+        mediaRecorder = new MediaRecorder(mediaStream);
+      }
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+      };
+
+      mediaRecorder.onstop = () => {
+        stopSpeechRecognition();
+        clearInterval(timerInterval);
+        recDot.classList.remove("live");
+        statusBadge.textContent = "대기 중";
+        statusBadge.classList.remove("rec");
+        recStartBtn.disabled = false;
+        recStopBtn.disabled = true;
+
+        const actualType = mediaRecorder.mimeType || mimeType || "video/webm";
+        const ext = actualType.includes("mp4") ? "mp4" : "webm";
+        const blob = new Blob(recordedChunks, { type: actualType });
+        const url = URL.createObjectURL(blob);
+        const duration = recTimer.textContent;
+        const stamp = new Date().toLocaleTimeString("ko-KR", { hour12: false });
+
+        savedRecordings.unshift({ url, ext, duration, stamp, sizeMB: (blob.size / (1024 * 1024)).toFixed(1) });
+        renderRecordings();
+        showToast("녹화가 완료됐어요. 아래에서 저장하거나 클로드·챗GPT 버튼을 눌러 보세요.");
+      };
+
+      mediaRecorder.start(500);
+      startSpeechRecognition();
+      recStartTime = Date.now();
+      recTimer.textContent = "00:00";
+      timerInterval = setInterval(() => {
+        recTimer.textContent = formatTime(Date.now() - recStartTime);
+      }, 250);
+
+      recDot.classList.add("live");
+      statusBadge.textContent = "녹화 중";
+      statusBadge.classList.add("rec");
+      recStartBtn.disabled = true;
+      recStopBtn.disabled = false;
+
+      if (syncYtChk.checked && ytPlayer && typeof ytPlayer.playVideo === "function") {
+        ytPlayer.playVideo();
+      }
+    });
+
+    function startSpeechRecognition() {
+      if (!sttChk.checked) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        sttStatusText.textContent = "이 브라우저는 음성 받아쓰기 미지원";
+        return;
+      }
+      sttFinalText = transcriptInput.value.trim() ? transcriptInput.value.trim() + " " : "";
+      sttActive = true;
+      recognition = new SR();
+      recognition.lang = sttLangSel.value;
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        sttStatusText.textContent = "듣는 중...";
+      };
+      recognition.onresult = (event) => {
+        let interim = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const text = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            sttFinalText += text.trim() + " ";
+          } else {
+            interim += text;
+          }
+        }
+        transcriptInput.value = (sttFinalText + interim).trim();
+        updatePromptPreview();
+      };
+      recognition.onerror = (e) => {
+        if (e.error !== "no-speech") {
+          sttStatusText.textContent = "인식 중단: " + e.error;
+        }
+      };
+      recognition.onend = () => {
+        if (sttActive) {
+          try { recognition.start(); } catch (err) {}
+        } else {
+          sttStatusText.textContent = "완료";
+        }
+      };
+      try {
+        recognition.start();
+      } catch (err) {
+        sttStatusText.textContent = "시작 실패";
+      }
+    }
+
+    function stopSpeechRecognition() {
+      sttActive = false;
+      if (recognition) {
+        try { recognition.stop(); } catch (err) {}
+        recognition = null;
+      }
+      if (sttChk.checked && sttStatusText.textContent === "듣는 중...") {
+        sttStatusText.textContent = "완료";
+      }
+    }
+
+    recStopBtn.addEventListener("click", () => {
+      if (mediaRecorder && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
+      if (syncYtChk.checked && ytPlayer && typeof ytPlayer.pauseVideo === "function") {
+        ytPlayer.pauseVideo();
+      }
+    });
+
+    function renderRecordings() {
+      recCount.textContent = savedRecordings.length;
+      if (savedRecordings.length === 0) return;
+      recordedList.innerHTML = "";
+      savedRecordings.forEach((item, idx) => {
+        const div = document.createElement("div");
+        div.className = "rec-item";
+        div.innerHTML = `
+          <div class="rec-meta">
+            <span>#${savedRecordings.length - idx} · ${item.stamp} (${item.duration})</span>
+            <span>${item.sizeMB} MB · .${item.ext}</span>
+          </div>
+          <video controls playsinline src="${item.url}"></video>
+          <div class="controls">
+            <a href="${item.url}" download="interview_${Date.now()}.${item.ext}" style="text-decoration:none; flex:1;">
+              <button class="btn-success" style="width:100%;">영상 파일 저장</button>
+            </a>
+          </div>
+        `;
+        recordedList.appendChild(div);
+      });
+    }
+
+    function buildPrompt() {
+      const role = roleInput.value.trim() || "(미입력)";
+      const question = questionInput.value.trim() || ytUrlInput.value.trim() || "(자유 질문)";
+      const transcript = transcriptInput.value.trim();
+      const note = selfNoteInput.value.trim();
+      return [
+        `[모의 면접 피드백 요청]`,
+        `- 지원 분야: ${role}`,
+        `- 면접 질문 / 영상: ${question}`,
+        note ? `- 본인 메모: ${note}` : null,
+        transcript ? `\n[내 답변 대본]\n${transcript}` : null,
+        ``,
+        `위 내 면접 답변을 보고 아래 4가지 기준으로 냉정하고 구체적으로 피드백해 주세요. (비언어적 태도까지 보고 싶으면 녹화 영상을 함께 첨부할게요.)`,
+        `1. 답변 구조와 논리성 (두괄식, 핵심 근거 전달 여부)`,
+        `2. 내용의 설득력 및 직무 적합성 (보강해야 할 포인트)`,
+        `3. 말의 흐름·불필요한 습관어·설득력 개선점`,
+        `4. 더 나은 모범 답변 예시 (30초~1분 분량으로 수정안 제시)`
+      ].filter(v => v !== null).join("\n");
+    }
+
+    function updatePromptPreview() {
+      promptPreview.textContent = buildPrompt();
+    }
+
+    [roleInput, questionInput, transcriptInput, selfNoteInput, ytUrlInput].forEach(el => {
+      el.addEventListener("input", updatePromptPreview);
+    });
+
+    async function copyPromptQuiet() {
+      try {
+        await navigator.clipboard.writeText(buildPrompt());
+      } catch (e) {}
+    }
+
+    openClaudeBtn.addEventListener("click", async () => {
+      const text = buildPrompt();
+      await copyPromptQuiet();
+      const url = "https://claude.ai/new?q=" + encodeURIComponent(text.slice(0, 3500));
+      window.open(url, "_blank", "noopener");
+      showToast("클로드 창을 열었어요! (프롬프트도 클립보드에 복사됨)");
+    });
+
+    openGptBtn.addEventListener("click", async () => {
+      const text = buildPrompt();
+      await copyPromptQuiet();
+      const url = "https://chatgpt.com/?q=" + encodeURIComponent(text.slice(0, 3500));
+      window.open(url, "_blank", "noopener");
+      showToast("챗GPT 창을 열었어요! (프롬프트도 클립보드에 복사됨)");
+    });
+
+    copyPromptBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(buildPrompt());
+        showToast("피드백 프롬프트를 복사했어요!");
+      } catch (e) {
+        showToast("복사에 실패했습니다. 아래 텍스트를 직접 복사해 주세요.");
+      }
+    });
+
+    renderHistory();
+    updatePromptPreview();
+  </script>
+</body>
+</html>
