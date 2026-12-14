@@ -961,7 +961,7 @@
         async function callGemini(includeYoutube) {
           const parts = [];
           if (includeYoutube && ytWatchUrl) {
-            parts.push({ fileData: { fileUri: ytWatchUrl } });
+            parts.push({ fileData: { fileUri: ytWatchUrl, mimeType: "video/mp4" } });
           }
           parts.push(mediaPart);
           const extraReq = (includeYoutube && ytWatchUrl)
