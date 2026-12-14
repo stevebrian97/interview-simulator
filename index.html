@@ -838,7 +838,10 @@
 
     function renderRecordings() {
       recCount.textContent = savedRecordings.length;
-      if (savedRecordings.length === 0) return;
+      if (savedRecordings.length === 0) {
+        recordedList.innerHTML = '<div class="placeholder">아직 녹화된 영상이 없습니다. 녹화를 마치면 여기에 바로 저장·재생 카드가 생깁니다.</div>';
+        return;
+      }
       recordedList.innerHTML = "";
       savedRecordings.forEach((item, idx) => {
         const div = document.createElement("div");
@@ -853,8 +856,15 @@
             <a href="${item.url}" download="interview_${Date.now()}.${item.ext}" style="text-decoration:none; flex:1;">
               <button class="btn-success" style="width:100%;">영상 파일 저장</button>
             </a>
+            <button class="btn-danger" data-del-idx="${idx}">삭제</button>
           </div>
         `;
+        div.querySelector("[data-del-idx]").addEventListener("click", () => {
+          URL.revokeObjectURL(item.url);
+          savedRecordings.splice(idx, 1);
+          renderRecordings();
+          showToast("녹화 영상을 삭제했어요.");
+        });
         recordedList.appendChild(div);
       });
     }
